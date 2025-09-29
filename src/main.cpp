@@ -47,6 +47,7 @@ time_t nextFetchTime = 0;	  // Tracks when the next update should occur
 uint32_t modeStartTime = 0;	  // Tracks when the current mode started (for fast forward mode timing)
 uint8_t fetchOffset = 0;	  // Random time ms to fetch (reduces server load)
 uint8_t updateInterval = 30;  // Default update interval in seconds
+time_t lastScheduleCheck = 0; // Tracks the last time schedule mode was checked
 
 #if defined(TIMETABLE_MODE)
 enum Mode { REALTIME, ONE_X_TIMETABLE, FAST_FORWARD_TIMETABLE };
@@ -520,11 +521,25 @@ void setup() {
 	brightness.begin();
 }
 
+void checkScheduleMode(time_t epoch) {
+	// Check schedule mode every minute to ensure LEDs are properly controlled
+	if (epoch > lastScheduleCheck + 60) {  // Check every 60 seconds
+		if (brightness.isScheduleModeActive()) {
+			// Force brightness update to check current time against schedule
+			brightness.refreshBrightness();
+		}
+		lastScheduleCheck = epoch;
+	}
+}
+
 void loop() {
 	time_t epoch = time(nullptr);  // Get current time
 	bool wiFiConnected = (WiFi.status() == WL_CONNECTED);
 	if (!wiFiConnected)
 		manageWiFiConnection();
+
+	// Check schedule mode periodically
+	checkScheduleMode(epoch);
 
 	switch (mode) {
 		// Run the realtime mode using the LED-Rails backend server (default)
